@@ -100,13 +100,20 @@ export default class UserAuthService {
   }
 
   public async checkAuthToken(authHeader: string): Promise<UserModel> {
-    const token = jwt.verify(UserAuthService.parseAuthHeader(authHeader), Config.auth.secret);
-    if (!UserAuthService.isAuthToken(token)) throw new BadRequestError('Invalid auth token');
-    const user = await this.transactions.readOnly(async (txn) => Repositories
+    try{
+      const token = jwt.verify(UserAuthService.parseAuthHeader(authHeader), Config.auth.secret);
+      if (!UserAuthService.isAuthToken(token)) throw new BadRequestError('Invalid auth token');
+      const user = await this.transactions.readOnly(async (txn) => Repositories
       .user(txn)
       .findByUuid(token.uuid));
-    if (!user) throw new NotFoundError();
+      if (!user) throw new NotFoundError();
     return user;
+    } catch (error){
+      if(error instanceof jwt.JsonWebTokenError){
+        throw new BadRequestError('Invalid auth token');
+      }
+      throw error;
+    }
   }
 
   public async checkCredentials(email: string, pass: string): Promise<UserModel> {
